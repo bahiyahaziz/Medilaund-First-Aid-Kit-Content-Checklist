@@ -1,5 +1,6 @@
 // SHE administrator only. Every action except signing in and out needs a valid session.
 import { Bad, check, checkId, gaps, merge, notFuture, sheet, sheetId } from '../lib/clean.js';
+import { place } from '../lib/config.js';
 import { count, limited, mergeKit, q, tx } from '../lib/db.js';
 import { body, fail, isAdmin, json, route, same, signIn, signOut, who } from '../lib/http.js';
 import { notify } from '../lib/mail.js';
@@ -37,7 +38,7 @@ export const POST = route(async req => {
     const r = await tx(async run => {
       await run(`insert into inspections(id,loc,date,data,version) values($1,$2,$3,$4,0) on conflict do nothing`, [id, loc, date, { date }]);
       const [old] = await run('select data from inspections where id=$1 for update', [id]);
-      const data = merge(old.data, patch), g = gaps(data), closed = data.done && !old.data.done;
+      const data = merge(old.data, { ...patch, ...place(loc) }), g = gaps(data), closed = data.done && !old.data.done;
       if (closed && g.length) throw new Bad('Belum lengkap: ' + g.join(', ') + '.');
       await run(`update inspections set data=$2, version=version+1, updated_at=now(), emailed_at=case when $3 then null else emailed_at end where id=$1`, [id, data, closed]);
       return { data, closed };

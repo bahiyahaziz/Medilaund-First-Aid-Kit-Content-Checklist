@@ -6,11 +6,11 @@
 <link rel="icon" href="/icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css"></head><body data-view="wait">
-<div class="logos"><div class="in"><img id="lg1" src="/medilaund.png" alt="Medilaund (M) Sdn. Bhd."><img id="lg2" src="/radicare.png" alt="Radicare (M) Sdn Bhd"></div></div>
+<div class="logos"><div class="in"><img id="logo" src="/radicare.png" width="800" height="320" alt="Radicare (M) Sdn. Bhd."></div></div>
 <header class="top"><div class="in">
 <svg class="cross" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="8" fill="#fff"/><path d="M24 10h16v14h14v16H40v14H24V40H10V24h14z" fill="#00843f"/></svg>
 <h1>First Aid Kit Content Checklist</h1>
-<b class="l" id="ll">Lokasi</b><div id="locs" role="group" aria-labelledby="ll"></div><select id="locsel" aria-label="Lokasi"></select>
+<div class="place"><label>SUBSIDIARI<select id="sub"></select></label><label>CAWANGAN<select id="br"></select></label><label>LOKASI PEMERIKSAAN<select id="loc"></select></label></div><p id="pick" role="status"></p>
 <div class="when"><b class="l" id="dl">Tarikh pemeriksaan</b><button id="dbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4"/></svg><span id="dtx"></span><svg viewBox="0 0 20 20" style="width:18px" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
 <div id="cal" role="dialog" aria-label="Pilih tarikh pemeriksaan" hidden><div class="ch"><button id="m0" aria-label="Bulan sebelum">‹</button><b id="mn2" aria-live="polite"></b><button id="m1" aria-label="Bulan berikut">›</button></div><div class="wk" aria-hidden="true"><span>Isn</span><span>Sel</span><span>Rab</span><span>Kha</span><span>Jum</span><span>Sab</span><span>Aha</span></div><div id="days"></div><div class="key"><span class="hint">Titik: tarikh yang ada rekod</span><button class="btn" id="today">Hari ini</button></div></div></div>
 </div></header>
@@ -25,7 +25,7 @@
 <section id="sis"><h2>Perlu tindakan</h2><ul id="iss"></ul><button class="btn" id="copy">Salin senarai</button></section>
 <section class="sign" id="ssg"><h2>Pengesahan</h2>
 <label>Diperiksa oleh<input id="by" autocomplete="name"></label>
-<p class="hint" id="sd" style="font-size:16px"></p>
+<dl id="sd"></dl>
 <div><div class="pt"><span>Tandatangan</span><button id="clr">Padam</button></div><canvas id="pad" aria-label="Ruang tandatangan. Lukis dengan jari atau tetikus."></canvas></div>
 <label id="pinl">PIN pemeriksaan<input id="pin" inputmode="text" autocomplete="off" maxlength="40"></label>
 <p class="hint" id="why"></p>
@@ -34,7 +34,7 @@
 <button class="btn bad" id="del" hidden>Padam rekod ini</button><div id="dask" hidden><p id="dt"></p><div><button class="btn bad" id="dyes">Ya, padam rekod</button><button class="btn" id="dno">Batal</button></div></div></section>
 </aside></main>
 <section class="board"><div class="in"><div class="bh"><h2 data-only="admin">Rekod semua lokasi</h2><h2 data-only="public">Borang pada telefon ini</h2><div class="yr"><button id="y0" aria-label="Tahun sebelum">‹</button><output id="yr"></output><button id="y1" aria-label="Tahun berikut">›</button></div><button class="btn p" id="xl" data-only="admin"></button></div>
-<div id="mail" hidden><span id="mailt"></span><button class="btn" id="again">Hantar semula</button></div><dl id="bd"></dl>
+<div id="mail" hidden><span id="mailt"></span><button class="btn" id="again">Hantar semula</button></div><div id="bd"></div>
 <div class="adm" data-only="admin"><button class="btn" id="qr">Muat turun poster QR</button><button class="btn" id="out">Log keluar</button></div></div></section>
 <div id="toast" role="status" hidden><span></span><button>Undur</button></div>
 <script src="/vendor/jspdf.umd.min.js" defer></script>

@@ -1,5 +1,6 @@
 // Public: one complete inspection in, nothing else out. It can add a record but never change one.
 import { Bad, check, checkId, gaps, notFuture, sheet } from '../lib/clean.js';
+import { place } from '../lib/config.js';
 import { count, limited, mergeKit, q, tx } from '../lib/db.js';
 import { body, fail, json, route, same, who } from '../lib/http.js';
 import { notify } from '../lib/mail.js';
@@ -10,7 +11,7 @@ export const POST = route(async req => {
   if (!same(String(b.pin ?? '').trim(), process.env.INSPECTION_PIN)) { await count('pin:' + ip); return fail(401, 'PIN pemeriksaan salah.', 'pin'); }
   if (await limited('sub:' + ip, 60, 60)) return fail(429, 'Terlalu banyak borang dihantar. Cuba lagi dalam sejam.', 'limit');
 
-  const { id, loc, date } = checkId(b.id), c = { ...check(b.check), date, done: true }, g = gaps(c);
+  const { id, loc, date } = checkId(b.id), c = { ...check(b.check), ...place(loc), date, done: true }, g = gaps(c);
   if (g.length) throw new Bad('Belum lengkap: ' + g.join(', ') + '.');
   if (!notFuture(date)) throw new Bad('Tarikh pemeriksaan tidak boleh pada masa depan.');
   if (typeof b.key !== 'string' || !/^[\w-]{16,64}$/.test(b.key)) throw new Bad('Data tidak sah.');

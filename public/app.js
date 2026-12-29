@@ -1,16 +1,17 @@
+import{PLACES,LOCS}from'./places.js';
 // One page, two uses: / is the public inspection form, /admin is the SHE administrator's view of every record.
 const ADMIN=location.pathname.replace(/\/$/,'')==='/admin';
 // Item ids (i1..i25) and location ids are keys of saved data: keep them.
 const ITEMS=[['Triangular bandages 130cm x 90cm x 90cm',5],['Sterile eye pads',2],['Non-sterile 4x4" gauze pads',1],['Sterile 4x4" gauze pads',1],['Sterile 10x10" gauze pads',1],['Elastic bandage',1],['Roller bandages 7.5 cm',4],['Roller bandages 3 cm',4],['Roller bandages 2.5 cm',4],['Cold pack compress gel',1],['Burn sheet/dressing',1],['Pairs of gloves (disposable/non sterile)',1],['Stainless steel bandage scissors',1],['Adhesive tape',1],['Sterile multi-trauma dressing/gauze',1],['Alcohol prep pads',1],['Cetavlon (Bacidin)',1],['Cotton buds',1],['Barrier device for CPR (pocket mask, face shield)',1],['Elastoplasts/sterile adhesive dressing',10],['Safety pin for triangular bandages',2],['Thermometer',1],['First Aid Manual',1],['Waterproof Waste Bag',1],['Inventory of box contents (Checklist)',1]].map(([n,q],i)=>({k:'i'+(i+1),no:i+1,n,q}));
-const LOCS=[['office','Office'],['qc','QC Room'],['seamstress','Seamstress'],['panglima1','Panglima 1'],['panglima2','Panglima 2'],['distribution','Distribution'],['maintenance','Maintenance'],['wwtp','WWTP'],['boiler','Boiler Room']];
 const OLDQ={jan:'01',apr:'04',jul:'07',oct:'10'}; // records made before dates were picked are <loc>-<year>-<quarter>
 const MON=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'],DAY=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dmy=s=>s?s.split('-').reverse().join('/'):'';
 const now=new Date();
+const subOf=k=>PLACES.find(s=>s.k===k),brOf=(k,b)=>subOf(k)?.branches.find(x=>x.k===b);
 const isD=t=>/^\d{4}-\d\d-\d\d$/.test(t||'');
-let v={loc:'office',d:iso(now),y:now.getFullYear()},yr=v.y,filt='all',ready=false,ro=false,sending=false,unsent=[];
-try{const l=localStorage.getItem('fa-loc');if(LOCS.some(x=>x[0]===l))v.loc=l;const d=sessionStorage.getItem('fa-date');if(isD(d)){v.d=d;yr=v.y=+d.slice(0,4)}}catch{}
+let v={sub:'',br:'',loc:'',d:iso(now),y:now.getFullYear()},yr=v.y,filt='all',ready=false,ro=false,sending=false,unsent=[];
+try{const l=JSON.parse(sessionStorage.getItem('fa-place'));if(l&&subOf(l.sub)){v.sub=l.sub;if(brOf(l.sub,l.br)){v.br=l.br;if(LOCS[l.loc]?.br===brOf(l.sub,l.br))v.loc=l.loc}}const d=sessionStorage.getItem('fa-date');if(isD(d)){v.d=d;yr=v.y=+d.slice(0,4)}}catch{}
 
 // Store: checks/<loc>-<yyyy-mm-dd> {items,by,date,sig,done}; sheets/<loc>-<year> {exp,rem}
 const data={checks:{},sheets:{}},pend={},busy={};
@@ -18,7 +19,7 @@ const isO=o=>o&&typeof o==='object'&&!Array.isArray(o);
 const merge=(a,b)=>{const r={...(isO(a)?a:{})};for(const k in b)r[k]=isO(b[k])?merge(r[k],b[k]):b[k];return r};
 const get=(c,id)=>{const p=c+'/'+id;let o=data[c][id]||{};if(busy[p])o=merge(o,busy[p]);if(pend[p])o=merge(o,pend[p]);return o};
 const timers={};
-function put(c,id,patch,wait=0){if(!ready||ro)return;const p=c+'/'+id;pend[p]=merge(pend[p],patch);clearTimeout(timers[p]);timers[p]=setTimeout(()=>flush(c,id),wait);draw()}
+function put(c,id,patch,wait=0){if(!ready||ro||!v.loc)return;const p=c+'/'+id;pend[p]=merge(pend[p],patch);clearTimeout(timers[p]);timers[p]=setTimeout(()=>flush(c,id),wait);draw()}
 const say=m=>({message:m});
 async function api(path,body){let r,o={};try{r=await fetch('/api/'+path,{...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(40000)});o=await r.json().catch(()=>({}))}catch{throw say('Tiada sambungan ke server. Semak internet anda dan cuba lagi.')}
  if(!r.ok)throw{...say(o.error||'Ralat pada server. Cuba lagi sebentar.'),code:o.code};return o}
@@ -54,11 +55,15 @@ const exp=(k,l=v.loc,Y=v.y)=>{for(let y=Y;y>Y-6;y--){const e=get('sheets',`${l}-
 const xs=d=>{if(!d)return 2;const t=new Date(),n=new Date(t);n.setDate(n.getDate()+90);return d<iso(t)?0:d<=iso(n)?1:2};
 const st=(c,k)=>{const s=c.items?.[k]?.s;return['ok','low','no'].includes(s)?s:''};
 const sum=c=>{const r={ok:0,low:0,no:0};for(const i of ITEMS){const s=st(c,i.k);if(s)r[s]++}r.n=r.ok+r.low+r.no;return r};
-const locN=()=>LOCS.find(x=>x[0]===v.loc)[1],long=t=>{const[y,m,d]=t.split('-').map(Number);return`${DAY[new Date(y,m-1,d).getDay()]}, ${d} ${MON[m-1]} ${y}`};
+const locN=()=>LOCS[v.loc]?.n??'',where=()=>{const l=LOCS[v.loc];return l?[['Subsidiari',l.sub.n],['Cawangan',l.br.n],['Lokasi pemeriksaan',l.n]]:[]},long=t=>{const[y,m,d]=t.split('-').map(Number);return`${DAY[new Date(y,m-1,d).getDay()]}, ${d} ${MON[m-1]} ${y}`};
 const val=(e,x)=>{if(e!==document.activeElement&&e.value!==x)e.value=x};
 
-$('locs').innerHTML=LOCS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
-$('locsel').innerHTML=LOCS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+// Subsidiary, then branch, then location: each list holds only what belongs to the choice before it
+function opts(e,first,list,on){const h=`<option value="">${first}</option>`+list.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h}if(e.value!==on)e.value=on;e.disabled=!list.length}
+function chooser(){const s=subOf(v.sub),b=brOf(v.sub,v.br),nam=x=>[x.k,x.n];
+ opts($('sub'),'Pilih subsidiari',PLACES.map(nam),v.sub);opts($('br'),'Pilih cawangan',(s?.branches||[]).map(nam),v.br);opts($('loc'),b&&!b.locs.length?'Belum ditetapkan':'Pilih lokasi',b?.locs||[],v.loc);
+ $('pick').hidden=!!v.loc;$('pick').textContent=!s?'Pilih subsidiari untuk mula.':!b?'Pilih cawangan.':b.locs.length?'Pilih lokasi pemeriksaan untuk buka checklist.':`Senarai lokasi untuk ${b.n} belum ditetapkan. Hubungi admin SHE.`;
+ $('stick').hidden=$('mn').hidden=!v.loc}
 $('list').innerHTML=ITEMS.map(i=>`<li data-k="${i.k}"><span class="no">${i.no}</span><div class="nm">${i.n}<small>${i.q?'Kuantiti diperlukan: '+i.q:'Kuantiti tidak dinyatakan dalam borang'}</small></div>
 <div class="seg" role="group" aria-label="Status item ${i.no}"><button data-s="ok">Cukup</button><button data-s="low">Kurang</button><button data-s="no">Tiada</button></div>
 <button class="tg" aria-controls="x-${i.k}" aria-label="Tarikh luput dan catatan, item ${i.no}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></button>
@@ -69,9 +74,8 @@ function issues(c){return ITEMS.flatMap(i=>{const s=st(c,i.k),x=xs(exp(i.k)),o=[
  if(s==='no')o.push(['no2','Tiada']);if(s==='low')o.push(['lo2','Kurang'+(n!=null&&n!==''?`, ada ${n}${i.q?' daripada '+i.q:''}`:'')]);
  if(x===0)o.push(['no2','Luput '+dmy(exp(i.k))]);if(x===1)o.push(['lo2','Hampir luput '+dmy(exp(i.k))]);return o.length?[{i,o}]:[]})}
 
-function draw(){const c=get('checks',cid()),sh=get('sheets',sid()),lock=!ready||ro||sending,dn=!!c.done,s=sum(c),is=issues(c),isK=new Set(is.map(x=>x.i.k));
- for(const b of $('locs').children)b.setAttribute('aria-pressed',b.dataset.k===v.loc);
- val($('locsel'),v.loc);$('dtx').textContent=long(v.d);if(!$('cal').hidden)days();
+function draw(){const c=get('checks',cid()),sh=get('sheets',sid()),lock=!ready||ro||sending||!v.loc,dn=!!c.done,s=sum(c),is=issues(c),isK=new Set(is.map(x=>x.i.k));
+ chooser();$('dtx').textContent=long(v.d);if(!$('cal').hidden)days();
  $('ttl').innerHTML=`${locN()}<em>, ${dmy(v.d)}</em> <span><b class="m" style="font-weight:500">${dmy(v.d)} · </b>${s.n}/25<em> disemak</em></span>`;$('toiss').hidden=!is.length;$('toiss').textContent=is.length+' isu';
  $('mt').innerHTML=[['ok',s.ok],['low',s.low],['bad',s.no]].map(([a,n])=>`<i style="width:${n*4}%;background:var(--${a})"></i>`).join('');
  const f=$('find').value.trim().toLowerCase();let shown=0;
@@ -89,20 +93,21 @@ function draw(){const c=get('checks',cid()),sh=get('sheets',sid()),lock=!ready||
  const u=$('iss');u.replaceChildren(...is.map(({i,o})=>{const l=document.createElement('li'),b=document.createElement('b');b.textContent=i.no+'. '+i.n;l.append(b);o.forEach(([k,t])=>{const p=document.createElement('div');p.className=k;p.textContent=t;l.append(p)});return l}));
  if(!is.length){const l=document.createElement('li');l.textContent=s.n?'Tiada isu direkodkan setakat ini.':'Item yang kurang, tiada atau hampir luput (90 hari) akan tersenarai di sini.';u.append(l)}
  $('copy').hidden=!is.length;
- val($('by'),String(c.by??''));$('sd').textContent='Tarikh pemeriksaan: '+dmy(v.d);$('by').disabled=$('clr').disabled=lock||dn;
+ val($('by'),String(c.by??''));$('sd').innerHTML=[...where(),['Tarikh pemeriksaan',dmy(v.d)]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');$('by').disabled=$('clr').disabled=lock||dn;
  const sg=Array.isArray(c.sig)&&c.sig.length;if(!stroke)ink(c.sig);
  const need=[s.n<25&&`${25-s.n} item belum disemak`,!c.by&&'nama pemeriksa',!sg&&'tandatangan',!ADMIN&&!$('pin').value.trim()&&'PIN pemeriksaan'].filter(Boolean);
  $('why').textContent=dn?`${ADMIN?'Disahkan':'Sudah dihantar'} oleh ${c.by} untuk pemeriksaan ${dmy(v.d)}.`+(ADMIN?'':' Untuk pembetulan, hubungi admin SHE.'):need.length?'Belum lengkap: '+need.join(', ')+'.':ADMIN?'Semua lengkap. Sedia untuk disahkan.':'Semua lengkap. Sedia untuk dihantar.';
  $('done').hidden=dn;$('done').disabled=lock||need.length>0;$('done').textContent=ADMIN?'Sahkan pemeriksaan':sending?'Menghantar…':'Hantar pemeriksaan';$('pinl').hidden=ADMIN||dn;$('open').hidden=!dn||!ADMIN;$('open').disabled=lock;
  $('del').hidden=!ADMIN||!data.checks[cid()];$('del').disabled=lock;if($('del').hidden)$('dask').hidden=true;$('mail').hidden=!unsent.length;$('mailt').textContent=`${unsent.length} pemeriksaan sudah disimpan tetapi emailnya belum dihantar.`;
  $('yr').textContent=yr;$('xl').textContent='Muat turun Excel '+yr;$('xl').disabled=!ready;
- $('bd').innerHTML=LOCS.map(([k,n])=>`<div><dt>${n}</dt><dd>${recY(k,yr).map(x=>`<button class="${cls(x.c)}" data-l="${k}" data-d="${x.d}">${x.d.slice(8)}/${x.d.slice(5,7)} · ${txt(x.c)}</button>`).join('')||(ADMIN?'Belum ada pemeriksaan':'Tiada borang')}</dd></div>`).join('');
+ $('bd').innerHTML=PLACES.flatMap(s=>s.branches.map(b=>`<h3>${b.n}<span>${s.n}</span></h3>`+(b.locs.length?'<dl>'+b.locs.map(([k,n])=>`<div><dt>${n}</dt><dd>${recY(k,yr).map(x=>`<button class="${cls(x.c)}" data-l="${k}" data-d="${x.d}">${x.d.slice(8)}/${x.d.slice(5,7)} · ${txt(x.c)}</button>`).join('')||(ADMIN?'Belum ada pemeriksaan':'Tiada borang')}</dd></div>`).join('')+'</dl>':'<p class="hint">Senarai lokasi belum ditetapkan.</p>'))).join('');
 }
 
 let tt;function toast(t,undo){const e=$('toast');e.hidden=false;e.firstChild.textContent=t;e.lastChild.hidden=!undo;e.lastChild.onclick=()=>{undo();e.hidden=true};clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,undo?8000:3500)}
-function go(o){document.activeElement?.blur();opened.clear();asking=false;Object.assign(v,o);v.y=+v.d.slice(0,4);if(o.d)yr=v.y;try{localStorage.setItem('fa-loc',v.loc);sessionStorage.setItem('fa-date',v.d)}catch{}draw()}
-$('locs').onclick=e=>e.target.dataset.k&&go({loc:e.target.dataset.k});
-$('locsel').onchange=e=>go({loc:e.target.value});$('toiss').onclick=()=>$('sis').scrollIntoView({block:'start'});$('tosign').onclick=()=>$('ssg').scrollIntoView({block:'start'});
+function go(o){document.activeElement?.blur();opened.clear();asking=false;Object.assign(v,o);v.y=+v.d.slice(0,4);if(o.d)yr=v.y;try{sessionStorage.setItem('fa-place',JSON.stringify({sub:v.sub,br:v.br,loc:v.loc}));sessionStorage.setItem('fa-date',v.d)}catch{}draw()}
+// A new subsidiary or branch clears the choices below it
+$('sub').onchange=e=>go({sub:e.target.value,br:'',loc:''});$('br').onchange=e=>go({br:e.target.value,loc:''});$('loc').onchange=e=>go({loc:e.target.value});
+$('toiss').onclick=()=>$('sis').scrollIntoView({block:'start'});$('tosign').onclick=()=>$('ssg').scrollIntoView({block:'start'});
 // Calendar: future dates are closed unless they already hold a record
 let cm='';const sh=(m,n)=>{const[y,k]=m.split('-').map(Number);return iso(new Date(y,k-1+n,1)).slice(0,7)};
 function days(){const[y,m]=cm.split('-').map(Number),pad=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate(),t=iso(new Date()),R={};for(const x of recs(v.loc))if(real(x))R[x.d]=x.c;
@@ -117,7 +122,7 @@ $('days').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.d)}
 $('cal').onkeydown=e=>{if(e.key==='Escape'){cal(false);return $('dbtn').focus()}const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key],d=e.target.dataset.d;if(!n||!d)return;e.preventDefault();const[y,m,k]=d.split('-').map(Number),x=iso(new Date(y,m-1,k+n));if(x>iso(new Date())&&n>0&&!recs(v.loc).some(r=>r.d===x))return;if(x.slice(0,7)!==cm){cm=x.slice(0,7);days()}$('days').querySelector(`[data-d="${x}"]`)?.focus()};
 document.addEventListener('pointerdown',e=>{if(!$('cal').hidden&&!e.target.closest('.when'))cal(false)});
 $('y0').onclick=()=>{yr--;draw()};$('y1').onclick=()=>{yr++;draw()};
-$('bd').onclick=e=>{const b=e.target.closest('button');if(b){go({loc:b.dataset.l,d:b.dataset.d});$('mn').scrollIntoView({block:'start'})}};
+$('bd').onclick=e=>{const b=e.target.closest('button');if(b){const l=LOCS[b.dataset.l];go({sub:l.sub.k,br:l.br.k,loc:l.k,d:b.dataset.d});$('mn').scrollIntoView({block:'start'})}};
 $('find').oninput=draw;$('fl').onclick=e=>{if(e.target.dataset.f){filt=e.target.dataset.f;draw()}};
 $('list').onclick=e=>{const g=e.target.closest('.tg');if(g){const k=g.closest('li').dataset.k;opened.has(k)?opened.delete(k):opened.add(k);return draw()}const b=e.target.closest('.seg button');if(!b)return;const k=b.closest('li').dataset.k,on=st(get('checks',cid()),k)===b.dataset.s;putc({items:{[k]:{s:on?null:b.dataset.s,n:null}}})};
 $('list').oninput=e=>{opened.add(e.target.closest('li').dataset.k);const t=e.target.dataset.t,k=e.target.closest('li').dataset.k,x=e.target.value;if(t==='n')putc({items:{[k]:{n:x===''?null:Math.max(0,+x)}}},500);else if(t)put('sheets',sid(),{[t]:{[k]:x}},500)};
@@ -125,7 +130,7 @@ $('rest').onclick=()=>{asking=true;draw();$('yes').focus()};$('noo').onclick=()=
 $('yes').onclick=()=>{asking=false;const c=get('checks',cid()),id=cid(),dd=v.d,ks=ITEMS.filter(i=>!st(c,i.k)).map(i=>i.k),mk=s=>({date:dd,items:Object.fromEntries(ks.map(k=>[k,{s,n:null}]))});put('checks',id,mk('ok'));toast(ks.length+' item ditandakan cukup',()=>put('checks',id,mk(null)))};
 $('by').oninput=e=>putc({by:e.target.value},500);
 $('done').onclick=()=>{if(!ADMIN)return submit();putc({done:true});toast('Pemeriksaan disahkan')};$('pin').oninput=draw;$('open').onclick=()=>putc({done:false});
-$('copy').onclick=async()=>{const t=`First aid kit ${locN()}, ${dmy(v.d)}\n`+issues(get('checks',cid())).map(({i,o})=>`${i.no}. ${i.n}: ${o.map(x=>x[1]).join('; ')}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Senarai disalin')}catch{toast('Tidak dapat menyalin dalam pelayar ini')}};
+$('copy').onclick=async()=>{const t=`First aid kit ${where().map(x=>x[1]).join(', ')}, ${dmy(v.d)}\n`+issues(get('checks',cid())).map(({i,o})=>`${i.no}. ${i.n}: ${o.map(x=>x[1]).join('; ')}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Senarai disalin')}catch{toast('Tidak dapat menyalin dalam pelayar ini')}};
 
 // Signature: strokes as flat [x,y,...] arrays on a 300 x 115 grid
 const pad=$('pad'),cx=pad.getContext('2d');let stroke=null,cur=null,curD='';
@@ -139,13 +144,13 @@ const rz=new ResizeObserver(()=>{if(!stroke)ink(get('checks',cid()).sig)});rz.ob
 
 function pdf(){const d=new jspdf.jsPDF({unit:'mm',format:'a4'}),// The paper form has four inspection columns: the latest four of the year, up to the date on show
  R=recY(v.loc,v.y).filter(x=>x.d<=v.d).slice(-4),cs=[0,1,2,3].map(i=>R[i]?.c||{}),hd=[0,1,2,3].map(i=>dmy(R[i]?.d)),sh=get('sheets',sid());
- const im=(id,x,w)=>{const e=$(id);if(e.naturalWidth)d.addImage(e,'PNG',x,9,w,w*e.naturalHeight/e.naturalWidth)};im('lg1',12,46);im('lg2',152,46);
- d.setFont('helvetica','bold').setFontSize(12).text('FIRST AID KIT CONTENT CHECKLIST',105,33,{align:'center'});
- d.setFontSize(10).text('LOCATION: '+locN().toUpperCase(),14,42);d.text('YEAR: '+v.y,196,42,{align:'right'});
+ const e=$('logo');if(e.naturalWidth)d.addImage(e,'PNG',80,5,50,50*e.naturalHeight/e.naturalWidth);
+ d.setFont('helvetica','bold').setFontSize(12).text('FIRST AID KIT CONTENT CHECKLIST',105,31,{align:'center'});
+ d.setFontSize(9);where().forEach(([a,b],i)=>d.text(a.toUpperCase()+': '+b,14,37+i*4.5));d.text('YEAR: '+v.y,196,46,{align:'right'});
  const mark=(c,i)=>{const s=st(c,i.k),n=c.items?.[i.k]?.n;return s==='ok'?'OK':s==='low'?'Low'+(n!=null?` (${n})`:''):s==='no'?'Nil':''};
  const foot=(l,f,h)=>[{content:l,colSpan:4,styles:{halign:'right',fontStyle:'bold',minCellHeight:h}},...cs.map(f),''];
  const base=ITEMS.length;
- d.autoTable({startY:46,margin:{left:14,right:14,bottom:8},theme:'grid',styles:{fontSize:8,cellPadding:1.15,lineColor:60,lineWidth:.15,textColor:20,valign:'middle',halign:'center'},headStyles:{fillColor:[200,200,200],textColor:20},
+ d.autoTable({startY:48.5,margin:{left:14,right:14,bottom:8},theme:'grid',styles:{fontSize:8,cellPadding:1.15,lineColor:60,lineWidth:.15,textColor:20,valign:'middle',halign:'center'},headStyles:{fillColor:[200,200,200],textColor:20},
   columnStyles:{0:{cellWidth:9},1:{cellWidth:50,halign:'left'},2:{cellWidth:19},3:{cellWidth:23},4:{cellWidth:15},5:{cellWidth:15},6:{cellWidth:15},7:{cellWidth:15},8:{halign:'left'}},
   head:[['NO.','FIRST AID ITEM','EXPIRY DATE','REQUIREMENT QUANTITY',...hd.map(t=>({content:t,styles:{fontSize:6.5,cellPadding:.6}})),'REMARKS']],
   body:[...ITEMS.map(i=>[i.no,i.n,dmy(exp(i.k)),i.q??'',...cs.map(c=>mark(c,i)),String(sh.rem?.[i.k]??'')]),foot('Signature:',()=>'',9),foot('Inspection by:',c=>String(c.by??'')),[{content:'Date:',colSpan:4,styles:{halign:'right',fontStyle:'bold'}},...hd.map(t=>({content:t,styles:{fontSize:7}})),'']],
@@ -154,7 +159,7 @@ function pdf(){const d=new jspdf.jsPDF({unit:'mm',format:'a4'}),// The paper for
  return d}
 function save(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 $('pdf').onclick=async()=>{if(!window.jspdf)return toast('Penjana PDF masih dimuatkan. Cuba sebentar lagi.');
- try{const b=pdf().output('blob'),f=`First-Aid-Checklist-${locN().replace(/ /g,'-')}-${v.d}.pdf`;save(f,b)}catch(e){console.error(e);toast('PDF tidak dapat dimuat turun. Cuba lagi.')}};
+ try{const b=pdf().output('blob'),f=`First-Aid-Checklist-${[LOCS[v.loc].sub.short,LOCS[v.loc].br.n,locN()].join('-').replace(/ /g,'-')}-${v.d}.pdf`;save(f,b)}catch(e){console.error(e);toast('PDF tidak dapat dimuat turun. Cuba lagi.')}};
 
 // Excel: every location for the year on show. ExcelJS is fetched only when asked for.
 const libs={},lib=f=>libs[f]??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='/vendor/'+f;e.onload=ok;e.onerror=()=>{delete libs[f];no(Error('load '+f))};document.head.append(e)});
@@ -167,16 +172,16 @@ function book(){const w=new ExcelJS.Workbook(),L={ok:'Cukup',low:'Kurang',no:'Ti
   const tint={Kurang:'FFFFEDCC',Tiada:'FFFFE3E1','Sudah luput':'FFFFE3E1','Hampir luput':'FFFFEDCC'};
   h.eachRow((q,i)=>i>1&&q.eachCell(c=>{if(tint[c.value])c.fill={type:'pattern',pattern:'solid',fgColor:{argb:tint[c.value]}}}))};
  const A=[],B=[],C=[];
- for(const[l,ln]of LOCS){const rem=get('sheets',sid(l,yr)).rem||{};
-  const R=recY(l,yr);if(!R.length)A.push([ln,null,'Belum diperiksa',0,0,0,0,'']);
-  for(const{d,c}of R){const t=sum(c),qn=xd(d);A.push([ln,qn,c.done?'Disahkan':'Belum disahkan',t.n,t.ok,t.low,t.no,String(c.by??'')]);
-   if(t.n)for(const i of ITEMS){const a=st(c,i.k),n=c.items?.[i.k]?.n??null;B.push([ln,qn,i.no,i.n,i.q,L[a]||'Belum disemak',n,String(rem[i.k]??'')]);if(a==='low'||a==='no')C.push([ln,qn,i.no,i.n,L[a],i.q,a==='no'?0:n,xd(exp(i.k,l,yr)),String(rem[i.k]??'')])}}
-  for(const i of ITEMS){const e=exp(i.k,l,yr),x=xs(e);if(x<2)C.push([ln,null,i.no,i.n,X[x],i.q,null,xd(e),String(rem[i.k]??'')])}}
- const E=LOCS.flatMap(([l,ln])=>ITEMS.flatMap(i=>{const e=exp(i.k,l,yr);return e?[[ln,i.no,i.n,xd(e),X[xs(e)]||'Masih elok']]:[]}));
- add('Ringkasan',[['Lokasi',16],['Tarikh pemeriksaan',20,1],['Status',18],['Item disemak',14],['Cukup',10],['Kurang',10],['Tiada',10],['Diperiksa oleh',26]],A);
- add('Butiran',[['Lokasi',16],['Tarikh pemeriksaan',20,1],['No.',7],['Item',46],['Diperlukan',12],['Status',16],['Baki ada',11],['Catatan',36]],B);
- add('Isu',[['Lokasi',16],['Tarikh pemeriksaan',20,1],['No.',7],['Item',46],['Isu',16],['Diperlukan',12],['Baki ada',11],['Tarikh luput',14,1],['Catatan',36]],C);
- add('Tarikh luput',[['Lokasi',16],['No.',7],['Item',46],['Tarikh luput',14,1],['Status',16]],E);
+ for(const[l,o]of Object.entries(LOCS)){const ln=[o.sub.n,o.br.n,o.n],rem=get('sheets',sid(l,yr)).rem||{};
+  const R=recY(l,yr);if(!R.length)A.push([...ln,null,'Belum diperiksa',0,0,0,0,'']);
+  for(const{d,c}of R){const t=sum(c),qn=xd(d);A.push([...ln,qn,c.done?'Disahkan':'Belum disahkan',t.n,t.ok,t.low,t.no,String(c.by??'')]);
+   if(t.n)for(const i of ITEMS){const a=st(c,i.k),n=c.items?.[i.k]?.n??null;B.push([...ln,qn,i.no,i.n,i.q,L[a]||'Belum disemak',n,String(rem[i.k]??'')]);if(a==='low'||a==='no')C.push([...ln,qn,i.no,i.n,L[a],i.q,a==='no'?0:n,xd(exp(i.k,l,yr)),String(rem[i.k]??'')])}}
+  for(const i of ITEMS){const e=exp(i.k,l,yr),x=xs(e);if(x<2)C.push([...ln,null,i.no,i.n,X[x],i.q,null,xd(e),String(rem[i.k]??'')])}}
+ const E=Object.entries(LOCS).flatMap(([l,o])=>ITEMS.flatMap(i=>{const e=exp(i.k,l,yr);return e?[[o.sub.n,o.br.n,o.n,i.no,i.n,xd(e),X[xs(e)]||'Masih elok']]:[]}));
+ add('Ringkasan',[['Subsidiari',26],['Cawangan',24],['Lokasi pemeriksaan',22],['Tarikh pemeriksaan',20,1],['Status',18],['Item disemak',14],['Cukup',10],['Kurang',10],['Tiada',10],['Diperiksa oleh',26]],A);
+ add('Butiran',[['Subsidiari',26],['Cawangan',24],['Lokasi pemeriksaan',22],['Tarikh pemeriksaan',20,1],['No.',7],['Item',46],['Diperlukan',12],['Status',16],['Baki ada',11],['Catatan',36]],B);
+ add('Isu',[['Subsidiari',26],['Cawangan',24],['Lokasi pemeriksaan',22],['Tarikh pemeriksaan',20,1],['No.',7],['Item',46],['Isu',16],['Diperlukan',12],['Baki ada',11],['Tarikh luput',14,1],['Catatan',36]],C);
+ add('Tarikh luput',[['Subsidiari',26],['Cawangan',24],['Lokasi pemeriksaan',22],['No.',7],['Item',46],['Tarikh luput',14,1],['Status',16]],E);
  return w}
 $('xl').onclick=async()=>{const b=$('xl');b.disabled=true;b.textContent='Menyediakan Excel…';
  try{await lib('exceljs.min.js');const f=`First-Aid-Rekod-${yr}.xlsx`,d=await book().xlsx.writeBuffer();save(f,new Blob([d]))}catch(e){console.error(e);toast('Excel tidak dapat dimuat turun. Cuba lagi.')}finally{draw()}};
@@ -209,7 +214,7 @@ const tick=()=>{if(document.hidden||document.body.dataset.view!=='admin')return;
 function door(t){ready=false;document.body.dataset.view='login';note(t||'');$('pw').focus()}
 $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;try{await api('admin',{action:'login',password:$('pw').value});$('pw').value='';await load();for(const p in pend){const[c,id]=p.split('/');flush(c,id)}}catch(x){note(x.message)}finally{$('enter').disabled=false}};
 $('out').onclick=async()=>{try{await api('admin',{action:'logout'});location.reload()}catch(e){toast(e.message)}};
-$('del').onclick=()=>{$('dask').hidden=false;$('dt').textContent=`Padam pemeriksaan ${locN()} bertarikh ${dmy(v.d)}? Rekod ini tidak boleh dipulihkan.`;$('dyes').focus()};$('dno').onclick=()=>$('dask').hidden=true;
+$('del').onclick=()=>{$('dask').hidden=false;$('dt').textContent=`Padam pemeriksaan ${where().map(x=>x[1]).join(', ')} bertarikh ${dmy(v.d)}? Rekod ini tidak boleh dipulihkan.`;$('dyes').focus()};$('dno').onclick=()=>$('dask').hidden=true;
 $('dyes').onclick=async()=>{const id=cid();try{saves++;await api('admin',{action:'delete',id});saves++;delete data.checks[id];unsent=unsent.filter(x=>x!==id);$('dask').hidden=true;draw();toast('Rekod dipadam')}catch(e){toast(e.message)}};
 $('again').onclick=async()=>{$('again').disabled=true;let bad=0;for(const id of[...unsent])try{if((await api('admin',{action:'notify',id})).emailed)unsent=unsent.filter(x=>x!==id);else bad++}catch{bad++}$('again').disabled=false;draw();toast(bad?'Email masih gagal. Semak tetapan Gmail di Netlify.':'Email dihantar')};
 

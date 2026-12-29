@@ -1,6 +1,6 @@
 # Medilaund First Aid Kit Content Checklist
 
-Borang pemeriksaan first aid kit untuk 9 lokasi dan 25 item.
+Borang pemeriksaan first aid kit dengan 25 item, mengikut subsidiari, cawangan dan lokasi.
 
 - `/` ialah borang pemeriksa. Tiada akaun diperlukan, hanya PIN pemeriksaan.
 - `/admin` ialah halaman admin SHE: semua rekod, pembetulan, Excel, PDF dan poster QR.
@@ -32,7 +32,7 @@ Jangan simpan kata laluan dalam repository ini.
 - `api/`: `kit` (tarikh luput, awam), `submit` (hantar borang, awam dengan PIN), `admin` (perlu log masuk).
 - `lib/`: semakan data, pangkalan data, sesi dan email.
 
-Jika item atau lokasi berubah, ubah dalam `public/app.js` dan `lib/config.js`. Ujian akan gagal jika kedua-duanya tidak sama. Jangan ubah id sedia ada kerana rekod lama menggunakannya.
+Subsidiari, cawangan dan lokasi berada dalam `public/places.js` sahaja. Jika item berubah, ubah dalam `public/app.js` dan `lib/config.js`; ujian akan gagal jika kedua-duanya tidak sama. Jangan ubah id sedia ada kerana rekod lama menggunakannya.
 
 ## Ujian setempat
 
