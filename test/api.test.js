@@ -75,3 +75,12 @@ test('names the settings that are missing', async () => {
   const p = process.env.INSPECTION_PIN; delete process.env.INSPECTION_PIN;
   const r = await post(submit, form()); process.env.INSPECTION_PIN = p; assert.equal(r.status, 503); assert.match((await r.json()).error, /INSPECTION_PIN/);
 });
+test('explains database set-up mistakes without showing the address', async () => {
+  const u = process.env.DATABASE_URL, ask = async v => { await db.close(); process.env.DATABASE_URL = v; const r = await kit(new Request('https://t/api/kit')); return [r.status, (await r.json()).error || 'ok']; };
+  try {
+    assert.deepEqual(await ask(`psql '${u}'`), [200, 'ok']);
+    const [s, m] = await ask('postgresql://u:rahsia@tiada.invalid/db'); assert.equal(s, 500); assert.match(m, /tidak dijumpai|tidak menjawab|Kod/); assert.doesNotMatch(m, /rahsia|invalid/);
+    assert.match((await ask('salah'))[1], /bermula dengan postgresql/);
+    assert.match((await ask(u.replace(/[^/]+$/, 'tiada_db')))[1], /tidak wujud/);
+  } finally { await db.close(); process.env.DATABASE_URL = u; }
+});
