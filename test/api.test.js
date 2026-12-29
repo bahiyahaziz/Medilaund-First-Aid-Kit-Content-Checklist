@@ -26,6 +26,7 @@ test('locations: the nine first ones keep their ids and names, each under its ow
   const names = (s, b) => Object.values(LOCS).filter(l => l.sub.k === s && l.br.k === b).map(l => `${l.k}:${l.n}`).join();
   assert.equal(names('medilaund', 'tpg'), 'office:Office,qc:QC Room,seamstress:Seamstress,panglima1:Panglima 1,panglima2:Panglima 2,distribution:Distribution,maintenance:Maintenance,wwtp:WWTP,boiler:Boiler Room');
   assert.equal(names('clinwaste', 'tpg'), 'cwoffice:Office,cwmaintenance:Maintenance Room,cwmicrowave:Microwave,cwcontrol:Control Room');
+  assert.deepEqual([names('medilaund', 'damansara'), names('medilaund', 'chepa'), names('clinwaste', 'kalong')], ['dkoffice:Office', 'pcoffice:Office', 'tkoffice:Office']);
   const ids = PLACES.flatMap(s => s.branches.flatMap(b => b.locs.map(l => l[0])));
   assert.equal(new Set(ids).size, ids.length, 'an id is used once'); assert.ok(ids.every(k => /^[a-z0-9]+$/.test(k)));
 });
