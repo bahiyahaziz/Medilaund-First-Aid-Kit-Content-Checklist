@@ -90,6 +90,11 @@ test('a failed email keeps the record and is listed', async () => {
   const o = await (await admin.GET(new Request('http://t/api/admin', { headers: { cookie } }))).json(); assert.deepEqual(o.unsent, ['wwtp-2026-01-15']);
   assert.equal((await (await post(admin.POST, { action: 'notify', id: 'wwtp-2026-01-15' }, { cookie })).json()).emailed, true);
 });
+test('spaces pasted around the admin password do not matter, but an empty one is refused', async () => {
+  const p = process.env.ADMIN_PASSWORD, h = { 'x-nf-client-connection-ip': '3.3.3.3' }, login = async password => (await post(admin.POST, { action: 'login', password }, h)).status;
+  process.env.ADMIN_PASSWORD = ` ${p}\n`; assert.equal(await login(p), 200); process.env.ADMIN_PASSWORD = p;
+  assert.equal(await login(p + ' '), 200); assert.equal(await login(' '), 401); assert.equal(await login(p.toUpperCase()), 401);
+});
 test('repeated wrong PINs and passwords are stopped', async () => {
   const h = { 'x-nf-client-connection-ip': '9.9.9.9' }; for (let i = 0; i < 10; i++) { await post(submit, form({ pin: 'x' }), h); await post(admin.POST, { action: 'login', password: 'x' }, h); }
   assert.equal((await post(submit, form(), h)).status, 429); assert.equal((await post(admin.POST, { action: 'login', password: 'ujian-kata-laluan' }, h)).status, 429);

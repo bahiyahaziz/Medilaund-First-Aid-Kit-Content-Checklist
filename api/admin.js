@@ -22,7 +22,7 @@ export const POST = route(async req => {
   if (b.action === 'login') {
     const k = 'login:' + who(req);
     if (await limited(k, 10, 15)) return fail(429, 'Terlalu banyak cubaan. Cuba lagi dalam 15 minit.', 'limit');
-    if (!same(b.password, process.env.ADMIN_PASSWORD)) { await count(k); return fail(401, 'Kata laluan salah.', 'password'); }
+    if (!same(String(b.password ?? '').trim(), process.env.ADMIN_PASSWORD.trim())) { await count(k); return fail(401, 'Kata laluan salah.', 'password'); }
     return json({ ok: true }, 200, { 'set-cookie': signIn(req) });
   }
   if (b.action === 'logout') return json({ ok: true }, 200, { 'set-cookie': signOut(req) });

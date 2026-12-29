@@ -213,6 +213,7 @@ async function load(){const n=saves;const o=await api('admin');if(n!==saves)retu
 const tick=()=>{if(document.hidden||document.body.dataset.view!=='admin')return;load().catch(e=>e.code==='login'?door('Sesi tamat. Log masuk semula.'):note('Rekod mungkin tidak terkini. '+e.message))};
 function door(t){ready=false;document.body.dataset.view='login';note(t||'');$('pw').focus()}
 $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;try{await api('admin',{action:'login',password:$('pw').value});$('pw').value='';await load();for(const p in pend){const[c,id]=p.split('/');flush(c,id)}}catch(x){note(x.message)}finally{$('enter').disabled=false}};
+$('see').onchange=e=>$('pw').type=e.target.checked?'text':'password';
 $('out').onclick=async()=>{try{await api('admin',{action:'logout'});location.reload()}catch(e){toast(e.message)}};
 $('del').onclick=()=>{$('dask').hidden=false;$('dt').textContent=`Padam pemeriksaan ${where().map(x=>x[1]).join(', ')} bertarikh ${dmy(v.d)}? Rekod ini tidak boleh dipulihkan.`;$('dyes').focus()};$('dno').onclick=()=>$('dask').hidden=true;
 $('dyes').onclick=async()=>{const id=cid();try{saves++;await api('admin',{action:'delete',id});saves++;delete data.checks[id];unsent=unsent.filter(x=>x!==id);$('dask').hidden=true;draw();toast('Rekod dipadam')}catch(e){toast(e.message)}};
