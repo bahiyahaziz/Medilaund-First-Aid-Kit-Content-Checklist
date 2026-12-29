@@ -1,0 +1,11 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # A short numeric PIN can match digits inside the PDF and Excel libraries by chance, which would stop the build
+  SECRETS_SCAN_OMIT_KEYS = "INSPECTION_PIN"
+
+[functions]
+  node_bundler = "esbuild"
